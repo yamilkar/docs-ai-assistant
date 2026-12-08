@@ -23,6 +23,7 @@ public sealed class ChatService(IChatClient chatClient, LabReferenceTool labRefe
         // On Bedrock a response format can't be combined with tools, so this call sends no tools.
         var response = await chatClient.GetResponseAsync<ChatAnswer>(
             BuildMessages(SystemPrompt, message), cancellationToken: cancellationToken);
+        LogUsage(response.Usage);
         response.GetCompleteText();
 
         if (!response.TryGetResult(out var answer) || string.IsNullOrWhiteSpace(answer.Answer))
@@ -73,6 +74,11 @@ public sealed class ChatService(IChatClient chatClient, LabReferenceTool labRefe
             }
 
             var update = enumerator.Current;
+            foreach (var usage in update.Contents.OfType<UsageContent>())
+            {
+                LogUsage(usage.Details);
+            }
+
             finishReason = update.FinishReason ?? finishReason;
             if (!string.IsNullOrEmpty(update.Text))
             {
@@ -91,6 +97,11 @@ public sealed class ChatService(IChatClient chatClient, LabReferenceTool labRefe
 
         yield return ChatStreamEvent.Done();
     }
+
+    // Token counts are what Bedrock bills, so they are logged for every call (never the text itself).
+    private void LogUsage(UsageDetails? usage) =>
+        logger.LogInformation("Model usage: {InputTokens} input tokens, {OutputTokens} output tokens",
+            usage?.InputTokenCount, usage?.OutputTokenCount);
 
     private static List<ChatMessage> BuildMessages(string systemPrompt, string message) =>
     [
