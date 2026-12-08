@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Amazon.BedrockRuntime.Model;
 using Microsoft.Extensions.AI;
 
@@ -17,12 +18,17 @@ public sealed class FakeChatClient : IChatClient
     public const string Refuse = "[refuse]";
     public const string CutOff = "[cut-off]";
 
+    public const string Garbled = "[garbled]";
+
     public IReadOnlyList<ChatMessage> LastMessages { get; private set; } = [];
+
+    public ChatOptions? LastOptions { get; private set; }
 
     public Task<ChatResponse> GetResponseAsync(
         IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
     {
         LastMessages = messages.ToList();
+        LastOptions = options;
         var userText = LastMessages.Last(m => m.Role == ChatRole.User).Text;
 
         return userText switch
@@ -32,9 +38,16 @@ public sealed class FakeChatClient : IChatClient
             _ when userText.StartsWith(NoAccess) => throw new AccessDeniedException("No access to model"),
             _ when userText.StartsWith(Refuse) => Reply("", ChatFinishReason.ContentFilter),
             _ when userText.StartsWith(CutOff) => Reply("La glucosa es", ChatFinishReason.Length),
+            _ when userText.StartsWith(Garbled) => Reply("no es JSON", ChatFinishReason.Stop),
+            _ when options?.ResponseFormat is ChatResponseFormatJson => Reply(JsonAnswer(userText), ChatFinishReason.Stop),
             _ => Reply($"echo: {userText}", ChatFinishReason.Stop),
         };
     }
+
+    // When the API asks for JSON, answer like the model would: echo the question and
+    // set seeDoctor when the question mentions pain ("dolor").
+    private static string JsonAnswer(string userText) => JsonSerializer.Serialize(
+        new { answer = $"echo: {userText}", seeDoctor = userText.Contains("dolor", StringComparison.OrdinalIgnoreCase) });
 
     private static Task<ChatResponse> Reply(string text, ChatFinishReason finishReason) =>
         Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, text)) { FinishReason = finishReason });

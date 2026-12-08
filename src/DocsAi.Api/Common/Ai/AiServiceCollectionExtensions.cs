@@ -7,6 +7,8 @@ namespace DocsAi.Api.Common.Ai;
 
 public static class AiServiceCollectionExtensions
 {
+    public const string BedrockClientKey = "bedrock";
+
     /// <summary>
     /// Registers an <see cref="IChatClient"/> backed by Claude on Amazon Bedrock.
     /// AWS credentials come from the default chain (local profile, env vars or the ECS task role), never from config files.
@@ -29,13 +31,16 @@ public static class AiServiceCollectionExtensions
         services.AddDefaultAWSOptions(awsOptions);
         services.AddAWSService<IAmazonBedrockRuntime>();
 
-        services.AddChatClient(sp =>
-            {
-                var options = sp.GetRequiredService<IOptions<BedrockOptions>>().Value;
-                return sp.GetRequiredService<IAmazonBedrockRuntime>().AsIChatClient(options.ModelId);
-            })
-            .ConfigureOptions(options =>
-                options.MaxOutputTokens ??= bedrock.MaxOutputTokens);
+        // The Bedrock client is registered on its own (keyed) so tests can swap just this piece
+        // and still run the rest of the pipeline below.
+        services.AddKeyedSingleton<IChatClient>(BedrockClientKey, (sp, _) =>
+        {
+            var options = sp.GetRequiredService<IOptions<BedrockOptions>>().Value;
+            return sp.GetRequiredService<IAmazonBedrockRuntime>().AsIChatClient(options.ModelId);
+        });
+
+        services.AddChatClient(sp => sp.GetRequiredKeyedService<IChatClient>(BedrockClientKey))
+            .ConfigureOptions(options => options.MaxOutputTokens ??= bedrock.MaxOutputTokens);
 
         services.AddExceptionHandler<AiExceptionHandler>();
 

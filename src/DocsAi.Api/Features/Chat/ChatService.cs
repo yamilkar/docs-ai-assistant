@@ -18,8 +18,16 @@ public sealed class ChatService(IChatClient chatClient)
             new(ChatRole.User, message),
         ];
 
-        var response = await chatClient.GetResponseAsync(messages, cancellationToken: cancellationToken);
+        // GetResponseAsync<T> sends ChatAnswer's JSON schema as the response format
+        // and parses the model's JSON back into a C# record.
+        var response = await chatClient.GetResponseAsync<ChatAnswer>(messages, cancellationToken: cancellationToken);
+        response.GetCompleteText();
 
-        return new ChatReply(response.GetCompleteText());
+        if (!response.TryGetResult(out var answer) || string.IsNullOrWhiteSpace(answer.Answer))
+        {
+            throw new ModelResponseException(response.FinishReason);
+        }
+
+        return new ChatReply(answer.Answer, answer.SeeDoctor);
     }
 }
