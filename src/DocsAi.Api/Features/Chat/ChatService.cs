@@ -1,3 +1,4 @@
+using DocsAi.Api.Common.Ai;
 using Microsoft.Extensions.AI;
 
 namespace DocsAi.Api.Features.Chat;
@@ -19,6 +20,6 @@ public sealed class ChatService(IChatClient chatClient)
 
         var response = await chatClient.GetResponseAsync(messages, cancellationToken: cancellationToken);
 
-        return new ChatReply(response.Text);
+        return new ChatReply(response.GetCompleteText());
     }
 }

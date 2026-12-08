@@ -4,10 +4,13 @@ using DocsAi.Api.Features.Chat;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
+builder.Services.AddProblemDetails();
 builder.Services.AddClaudeOnBedrock(builder.Configuration);
 builder.Services.AddScoped<ChatService>();
 
 var app = builder.Build();
+
+app.UseExceptionHandler();
 
 app.MapGet("/health", () => Results.Ok(new HealthResponse("healthy")))
     .WithName("Health");

@@ -3,12 +3,25 @@ using System.ComponentModel.DataAnnotations;
 namespace DocsAi.Api.Common.Ai;
 
 /// <summary>
-/// Which Claude model to call on Amazon Bedrock. Bound from the "Bedrock" config section.
+/// Which Claude model to call on Amazon Bedrock and how long to wait for it. Bound from the "Bedrock" config section.
 /// </summary>
 public sealed class BedrockOptions
 {
     public const string SectionName = "Bedrock";
 
+    /// <summary>An inference profile id, such as <c>global.anthropic.claude-opus-5-5</c>.</summary>
     [Required]
     public string ModelId { get; init; } = "";
+
+    /// <summary>How long one HTTP call to Bedrock may take before it is abandoned.</summary>
+    [Range(1, 300)]
+    public int TimeoutSeconds { get; init; } = 60;
+
+    /// <summary>How many times the AWS SDK retries throttling and transient errors.</summary>
+    [Range(0, 5)]
+    public int MaxRetries { get; init; } = 2;
+
+    /// <summary>Upper bound for the length of one model reply.</summary>
+    [Range(1, 16000)]
+    public int MaxOutputTokens { get; init; } = 1024;
 }
