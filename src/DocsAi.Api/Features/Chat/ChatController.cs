@@ -12,4 +12,12 @@ public class ChatController(ChatService chatService) : ControllerBase
         var reply = await chatService.SendAsync(request.Message, cancellationToken);
         return Ok(reply);
     }
+
+    /// <summary>
+    /// Streams the reply as Server-Sent Events, so the voice app can start speaking before the model finishes.
+    /// </summary>
+    [HttpPost("stream")]
+    [Produces("text/event-stream")]
+    public IResult Stream(ChatRequest request, CancellationToken cancellationToken) =>
+        TypedResults.ServerSentEvents(chatService.StreamAsync(request.Message, cancellationToken));
 }

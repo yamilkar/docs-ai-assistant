@@ -7,6 +7,7 @@ builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
 builder.Services.AddClaudeOnBedrock(builder.Configuration);
 builder.Services.AddScoped<ChatService>();
+builder.Services.AddSingleton<LabReferenceTool>();
 
 var app = builder.Build();
 

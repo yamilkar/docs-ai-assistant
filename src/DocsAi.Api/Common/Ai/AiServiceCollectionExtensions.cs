@@ -40,7 +40,10 @@ public static class AiServiceCollectionExtensions
         });
 
         services.AddChatClient(sp => sp.GetRequiredKeyedService<IChatClient>(BedrockClientKey))
-            .ConfigureOptions(options => options.MaxOutputTokens ??= bedrock.MaxOutputTokens);
+            .ConfigureOptions(options => options.MaxOutputTokens ??= bedrock.MaxOutputTokens)
+            // When the model asks for a tool, run the C# function and send the result back to the model,
+            // in a loop, until it answers with text. Capped so a confused model can't loop forever.
+            .UseFunctionInvocation(configure: invoker => invoker.MaximumIterationsPerRequest = 3);
 
         services.AddExceptionHandler<AiExceptionHandler>();
 

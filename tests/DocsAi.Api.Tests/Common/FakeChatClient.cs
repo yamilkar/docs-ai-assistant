@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Amazon.BedrockRuntime.Model;
 using Microsoft.Extensions.AI;
@@ -19,6 +20,7 @@ public sealed class FakeChatClient : IChatClient
     public const string CutOff = "[cut-off]";
 
     public const string Garbled = "[garbled]";
+    public const string AskTool = "[ask-tool]";
 
     public IReadOnlyList<ChatMessage> LastMessages { get; private set; } = [];
 
@@ -52,9 +54,51 @@ public sealed class FakeChatClient : IChatClient
     private static Task<ChatResponse> Reply(string text, ChatFinishReason finishReason) =>
         Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, text)) { FinishReason = finishReason });
 
-    public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
-        IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException();
+    /// <summary>
+    /// Streams the echo word by word. A message that starts with <see cref="AskTool"/> makes it call
+    /// the lab reference tool for "glucosa" first, like Claude would, and then answer with the tool's result.
+    /// </summary>
+    public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+        IEnumerable<ChatMessage> messages, ChatOptions? options = null,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        LastMessages = messages.ToList();
+        LastOptions = options;
+        var userText = LastMessages.Last(m => m.Role == ChatRole.User).Text;
+        await Task.Yield();
+
+        if (userText.StartsWith(Throttle))
+        {
+            throw new ThrottlingException("Too many requests");
+        }
+
+        if (userText.StartsWith(Refuse))
+        {
+            yield return new ChatResponseUpdate(ChatRole.Assistant, "") { FinishReason = ChatFinishReason.ContentFilter };
+            yield break;
+        }
+
+        var toolResult = LastMessages.SelectMany(m => m.Contents).OfType<FunctionResultContent>().FirstOrDefault();
+        var tool = options?.Tools?.OfType<AIFunction>().FirstOrDefault();
+        if (toolResult is null && tool is not null && userText.StartsWith(AskTool))
+        {
+            yield return new ChatResponseUpdate
+            {
+                Role = ChatRole.Assistant,
+                Contents = [new FunctionCallContent("call-1", tool.Name, new Dictionary<string, object?> { ["test"] = "glucosa" })],
+                FinishReason = ChatFinishReason.ToolCalls,
+            };
+            yield break;
+        }
+
+        var text = toolResult is null ? $"echo: {userText}" : $"Referencia: {JsonSerializer.Serialize(toolResult.Result)}";
+        foreach (var chunk in text.Split(' '))
+        {
+            yield return new ChatResponseUpdate(ChatRole.Assistant, chunk + " ");
+        }
+
+        yield return new ChatResponseUpdate { Role = ChatRole.Assistant, FinishReason = ChatFinishReason.Stop };
+    }
 
     public object? GetService(Type serviceType, object? serviceKey = null) => null;
 
