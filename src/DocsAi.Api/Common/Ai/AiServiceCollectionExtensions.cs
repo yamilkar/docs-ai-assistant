@@ -46,7 +46,9 @@ public static class AiServiceCollectionExtensions
             .Use(inner => new DeadlineChatClient(inner, TimeSpan.FromSeconds(bedrock.RequestTimeoutSeconds)))
             // When the model asks for a tool, run the C# function and send the result back to the model,
             // in a loop, until it answers with text. Capped so a confused model can't loop forever.
-            .UseFunctionInvocation(configure: invoker => invoker.MaximumIterationsPerRequest = 3);
+            .UseFunctionInvocation(configure: invoker => invoker.MaximumIterationsPerRequest = 3)
+            // Innermost, next to Bedrock: translates the adapter's structured-output failure.
+            .Use(inner => new StructuredOutputGuardChatClient(inner));
 
         services.AddExceptionHandler<AiExceptionHandler>();
 

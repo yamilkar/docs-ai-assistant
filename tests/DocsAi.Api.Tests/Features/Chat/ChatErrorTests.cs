@@ -21,6 +21,7 @@ public class ChatErrorTests(ApiFixture api)
     [InlineData(FakeChatClient.Refuse, HttpStatusCode.UnprocessableEntity, "model_refused")]
     [InlineData(FakeChatClient.CutOff, HttpStatusCode.BadGateway, "model_incomplete")]
     [InlineData(FakeChatClient.Garbled, HttpStatusCode.BadGateway, "model_incomplete")]
+    [InlineData(FakeChatClient.PlainText, HttpStatusCode.BadGateway, "model_incomplete")]
     public async Task Post_Chat_WhenModelFails_ReturnsProblemDetails(string trigger, HttpStatusCode status, string code)
     {
         var response = await _client.PostAsJsonAsync("/chat", new ChatRequest($"{trigger} ¿Qué es la glucosa?"));

@@ -28,6 +28,7 @@ public sealed class FakeChatClient : IChatClient
     public const string Slow = "[slow]";
     public const string CrashMidway = "[crash-midway]";
     public const string SlowTool = "[slow-tool]";
+    public const string PlainText = "[plain-text]";
 
     public IReadOnlyList<ChatMessage> LastMessages { get; private set; } = [];
 
@@ -48,6 +49,10 @@ public sealed class FakeChatClient : IChatClient
             _ when userText.StartsWith(NoCredentials) => throw new AmazonClientException("Unable to get IAM security credentials"),
             _ when userText.StartsWith(NoNetwork) => throw new HttpRequestException("Name or service not known"),
             _ when userText.StartsWith(Slow) => WaitForeverAsync(cancellationToken),
+            // With a JSON response format the real Bedrock adapter throws instead of returning a finish reason.
+            _ when IsJson(options) && userText.StartsWith(Refuse) => throw NoStructuredOutput("content_filtered"),
+            _ when IsJson(options) && userText.StartsWith(CutOff) => throw NoStructuredOutput("max_tokens"),
+            _ when IsJson(options) && userText.StartsWith(PlainText) => throw NoStructuredOutput("end_turn"),
             _ when userText.StartsWith(Refuse) => Reply("", ChatFinishReason.ContentFilter),
             _ when userText.StartsWith(CutOff) => Reply("La glucosa es", ChatFinishReason.Length),
             _ when userText.StartsWith(Garbled) => Reply("no es JSON", ChatFinishReason.Stop),
@@ -60,6 +65,13 @@ public sealed class FakeChatClient : IChatClient
     // set seeDoctor when the question mentions pain ("dolor").
     private static string JsonAnswer(string userText) => JsonSerializer.Serialize(
         new { answer = $"echo: {userText}", seeDoctor = userText.Contains("dolor", StringComparison.OrdinalIgnoreCase) });
+
+    private static bool IsJson(ChatOptions? options) => options?.ResponseFormat is ChatResponseFormatJson;
+
+    // Same message shape as AWSSDK.Extensions.Bedrock.MEAI when the model skips the structured-output tool.
+    private static InvalidOperationException NoStructuredOutput(string stopReason) => new(
+        $"Model 'fake' did not return structured output as requested. This may indicate the model refused " +
+        $"to follow the tool use instruction, the schema was too complex, or the prompt conflicted with the requirement. StopReason: {stopReason}");
 
     // Never answers: only the API's deadline (or the caller) can end it.
     private static async Task<ChatResponse> WaitForeverAsync(CancellationToken cancellationToken)
