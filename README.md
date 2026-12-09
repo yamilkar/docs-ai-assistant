@@ -29,7 +29,7 @@ curl -X POST http://localhost:5283/chat -H "Content-Type: application/json" -d '
 
 The model id is `Bedrock:ModelId` in `appsettings.json`. It is an inference profile id: `global.anthropic.claude-opus-5-5` routes globally; use the `us.` prefix instead to keep traffic in the US (about 10% more). The bare `anthropic.claude-opus-5-5` returns a 400 in most regions.
 Decision: this project uses `global.` on purpose (lower cost, better availability), accepting that Bedrock may process requests in any AWS region. A deployment that must keep health data in one geography should switch to a regional profile such as `us.`.
-`Bedrock:TimeoutSeconds`, `Bedrock:MaxRetries` and `Bedrock:MaxOutputTokens` tune the client (defaults 60, 2 and 1024).
+`Bedrock:TimeoutSeconds` (per HTTP attempt, default 30), `Bedrock:MaxRetries` (2), `Bedrock:RequestTimeoutSeconds` (deadline for the whole model call, retries and streaming included, 45) and `Bedrock:MaxOutputTokens` (1024) tune the client.
 
 ### Endpoints
 
@@ -48,7 +48,7 @@ Model failures come back as `ProblemDetails` with a `code` the app can act on, n
 | --- | --- | --- |
 | Bedrock throttling or quota | 429 | `model_busy` |
 | Model or HTTP timeout | 504 | `model_timeout` |
-| Other Bedrock errors (no model access, bad model id...) | 503 | `model_unavailable` |
+| Other Bedrock errors (no model access, bad model id, missing credentials, no network...) | 503 | `model_unavailable` |
 | The model declined to answer | 422 | `model_refused` |
 | The reply was cut off, empty or not valid JSON | 502 | `model_incomplete` |
 

@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Amazon.BedrockRuntime.Model;
+using Amazon.Runtime;
 using Microsoft.Extensions.AI;
 
 namespace DocsAi.Api.Tests.Common;
@@ -21,6 +23,10 @@ public sealed class FakeChatClient : IChatClient
 
     public const string Garbled = "[garbled]";
     public const string AskTool = "[ask-tool]";
+    public const string NoCredentials = "[no-credentials]";
+    public const string NoNetwork = "[no-network]";
+    public const string Slow = "[slow]";
+    public const string CrashMidway = "[crash-midway]";
 
     public IReadOnlyList<ChatMessage> LastMessages { get; private set; } = [];
 
@@ -38,6 +44,9 @@ public sealed class FakeChatClient : IChatClient
             _ when userText.StartsWith(Throttle) => throw new ThrottlingException("Too many requests"),
             _ when userText.StartsWith(Timeout) => throw new ModelTimeoutException("Model timed out"),
             _ when userText.StartsWith(NoAccess) => throw new AccessDeniedException("No access to model"),
+            _ when userText.StartsWith(NoCredentials) => throw new AmazonClientException("Unable to get IAM security credentials"),
+            _ when userText.StartsWith(NoNetwork) => throw new HttpRequestException("Name or service not known"),
+            _ when userText.StartsWith(Slow) => WaitForeverAsync(cancellationToken),
             _ when userText.StartsWith(Refuse) => Reply("", ChatFinishReason.ContentFilter),
             _ when userText.StartsWith(CutOff) => Reply("La glucosa es", ChatFinishReason.Length),
             _ when userText.StartsWith(Garbled) => Reply("no es JSON", ChatFinishReason.Stop),
@@ -50,6 +59,13 @@ public sealed class FakeChatClient : IChatClient
     // set seeDoctor when the question mentions pain ("dolor").
     private static string JsonAnswer(string userText) => JsonSerializer.Serialize(
         new { answer = $"echo: {userText}", seeDoctor = userText.Contains("dolor", StringComparison.OrdinalIgnoreCase) });
+
+    // Never answers: only the API's deadline (or the caller) can end it.
+    private static async Task<ChatResponse> WaitForeverAsync(CancellationToken cancellationToken)
+    {
+        await Task.Delay(System.Threading.Timeout.InfiniteTimeSpan, cancellationToken);
+        throw new UnreachableException();
+    }
 
     private static Task<ChatResponse> Reply(string text, ChatFinishReason finishReason) =>
         Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, text)) { FinishReason = finishReason });
@@ -70,6 +86,19 @@ public sealed class FakeChatClient : IChatClient
         if (userText.StartsWith(Throttle))
         {
             throw new ThrottlingException("Too many requests");
+        }
+
+        if (userText.StartsWith(Slow))
+        {
+            yield return new ChatResponseUpdate(ChatRole.Assistant, "La glucosa ");
+            await Task.Delay(System.Threading.Timeout.InfiniteTimeSpan, cancellationToken);
+        }
+
+        if (userText.StartsWith(CrashMidway))
+        {
+            yield return new ChatResponseUpdate(ChatRole.Assistant, "La glucosa ");
+            yield return new ChatResponseUpdate(ChatRole.Assistant, "es ");
+            throw new InvalidOperationException("Unexpected adapter failure");
         }
 
         if (userText.StartsWith(Refuse))

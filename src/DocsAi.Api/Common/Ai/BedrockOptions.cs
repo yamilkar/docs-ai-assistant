@@ -13,9 +13,13 @@ public sealed class BedrockOptions
     [Required]
     public string ModelId { get; init; } = "";
 
-    /// <summary>How long one HTTP call to Bedrock may take before it is abandoned.</summary>
+    /// <summary>How long one HTTP attempt to Bedrock may take before it is abandoned (retries get their own).</summary>
     [Range(1, 300)]
-    public int TimeoutSeconds { get; init; } = 60;
+    public int TimeoutSeconds { get; init; } = 30;
+
+    /// <summary>Deadline for a whole model call, retries and tool rounds included, streaming or not.</summary>
+    [Range(1, 600)]
+    public int RequestTimeoutSeconds { get; init; } = 45;
 
     /// <summary>How many times the AWS SDK retries throttling and transient errors.</summary>
     [Range(0, 5)]

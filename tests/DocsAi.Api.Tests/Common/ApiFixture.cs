@@ -18,7 +18,8 @@ public sealed class ApiFixture : IDisposable
     public ApiFixture()
     {
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-            builder.ConfigureTestServices(services =>
+            // A short deadline so the timeout tests finish in about a second.
+            builder.UseSetting("Bedrock:RequestTimeoutSeconds", "1").ConfigureTestServices(services =>
             {
                 services.RemoveAllKeyed<IChatClient>(AiServiceCollectionExtensions.BedrockClientKey);
                 services.AddKeyedSingleton<IChatClient>(AiServiceCollectionExtensions.BedrockClientKey, ChatClient);

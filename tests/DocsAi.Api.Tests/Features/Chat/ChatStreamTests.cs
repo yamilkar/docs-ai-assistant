@@ -58,6 +58,19 @@ public class ChatStreamTests(ApiFixture api)
         Assert.Equal(code, error.Data.Code);
     }
 
+    [Theory]
+    [InlineData(FakeChatClient.CrashMidway, "model_unavailable")]
+    [InlineData(FakeChatClient.Slow, "model_timeout")]
+    public async Task Post_ChatStream_WhenModelFailsMidway_EndsWithErrorEvent(string trigger, string code)
+    {
+        var (response, events) = await StreamAsync($"{trigger} Hola");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("delta", events[0].Type);
+        Assert.Equal("error", events[^1].Type);
+        Assert.Equal(code, events[^1].Data.Code);
+    }
+
     [Fact]
     public async Task Post_ChatStream_WithoutMessage_ReturnsBadRequest()
     {
