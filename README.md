@@ -27,7 +27,7 @@ dotnet run --project src/DocsAi.Api
 curl -X POST http://localhost:5283/chat -H "Content-Type: application/json" -d '{"message":"¿Qué mide la hemoglobina glicosilada?"}'
 ```
 
-The model id is `Bedrock:ModelId` in `appsettings.json`. If Bedrock asks for an inference profile in your region, use its id (for example with a `us.` prefix).
+The model id is `Bedrock:ModelId` in `appsettings.json`. It is an inference profile id: `global.anthropic.claude-opus-5-5` routes globally; use the `us.` prefix instead to keep traffic in the US (about 10% more). The bare `anthropic.claude-opus-5-5` returns a 400 in most regions.
 `Bedrock:TimeoutSeconds`, `Bedrock:MaxRetries` and `Bedrock:MaxOutputTokens` tune the client (defaults 60, 2 and 1024).
 
 ### Endpoints
