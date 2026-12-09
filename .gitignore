@@ -483,3 +483,6 @@ $RECYCLE.BIN/
 
 # docs-ai-pr-review working files (findings.json, pr.diff)
 .claude/reviews/
+
+# Visual Studio connected-services files (machine-specific, hold no secrets)
+**/Properties/serviceDependencies*.json
