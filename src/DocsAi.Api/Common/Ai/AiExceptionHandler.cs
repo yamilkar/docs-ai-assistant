@@ -1,5 +1,6 @@
 using Amazon.BedrockRuntime;
 using Amazon.BedrockRuntime.Model;
+using AmazonClientException = Amazon.Runtime.AmazonClientException;
 using AmazonServiceException = Amazon.Runtime.AmazonServiceException;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -53,11 +54,17 @@ public sealed class AiExceptionHandler(IProblemDetailsService problemDetails, IL
         OperationCanceledException when !requestAborted.IsCancellationRequested =>
             Problem(StatusCodes.Status504GatewayTimeout, "model_timeout",
                 "El asistente tardó demasiado en responder. Intenta de nuevo."),
-        AmazonBedrockRuntimeException =>
-            Problem(StatusCodes.Status503ServiceUnavailable, "model_unavailable",
-                "El asistente no está disponible en este momento."),
+        // Bedrock errors, plus client-side failures such as missing or expired credentials
+        // (AmazonClientException) and an unreachable endpoint (HttpRequestException).
+        AmazonBedrockRuntimeException or AmazonClientException or HttpRequestException =>
+            Unavailable(),
         _ => null,
     };
+
+    /// <summary>The answer for a model failure that has no more specific code.</summary>
+    internal static ProblemDetails Unavailable() =>
+        Problem(StatusCodes.Status503ServiceUnavailable, "model_unavailable",
+            "El asistente no está disponible en este momento.");
 
     private static ProblemDetails Problem(int status, string code, string detail) => new()
     {

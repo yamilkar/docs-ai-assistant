@@ -61,8 +61,11 @@ public sealed class ChatService(IChatClient chatClient, LabReferenceTool labRefe
                     break;
                 }
             }
-            catch (Exception ex) when (AiExceptionHandler.Map(ex, cancellationToken) is { } problem)
+            // Every failure except the caller's own cancellation ends the stream with an error event,
+            // so the app never gets a dropped connection; unknown failures become model_unavailable.
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
+                var problem = AiExceptionHandler.Map(ex, cancellationToken) ?? AiExceptionHandler.Unavailable();
                 logger.LogWarning("Model stream failed: {ExceptionType} -> {Code}", ex.GetType().Name, problem.Title);
                 failure = ChatStreamEvent.Error(problem.Title!, problem.Detail);
             }
