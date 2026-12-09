@@ -19,6 +19,29 @@ public class ChatEndpointTests(ApiFixture api)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<ChatReply>();
         Assert.Equal("echo: ¿Qué es la glucosa?", body?.Reply);
+        Assert.False(body?.SeeDoctor);
+    }
+
+    [Fact]
+    public async Task Post_Chat_ReturnsSeeDoctorFromTheModelsJson()
+    {
+        var response = await _client.PostAsJsonAsync("/chat", new ChatRequest("Tengo dolor en el pecho"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<ChatReply>();
+        Assert.True(body?.SeeDoctor);
+    }
+
+    [Fact]
+    public async Task Post_Chat_AsksForJsonSchemaAndCapsOutputTokens()
+    {
+        var response = await _client.PostAsJsonAsync("/chat", new ChatRequest("¿Qué es el colesterol?"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var options = api.ChatClient.LastOptions;
+        var format = Assert.IsType<ChatResponseFormatJson>(options?.ResponseFormat);
+        Assert.Contains("seeDoctor", format.Schema?.GetRawText());
+        Assert.Equal(1024, options?.MaxOutputTokens);
     }
 
     [Fact]
