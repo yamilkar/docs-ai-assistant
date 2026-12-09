@@ -72,6 +72,16 @@ public class ChatStreamTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task Post_ChatStream_DeadlineCoversToolRounds()
+    {
+        // Two rounds of 0.7 s each: only a deadline for the whole call (1 s in tests) stops it.
+        var (_, events) = await StreamAsync($"{FakeChatClient.SlowTool} ¿Mi glucosa está bien?");
+
+        var error = Assert.Single(events);
+        Assert.Equal("model_timeout", error.Data.Code);
+    }
+
+    [Fact]
     public async Task Post_ChatStream_WithoutMessage_ReturnsBadRequest()
     {
         var response = await _client.PostAsJsonAsync("/chat/stream", new { message = "" });

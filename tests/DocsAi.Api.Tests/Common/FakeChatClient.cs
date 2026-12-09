@@ -27,6 +27,7 @@ public sealed class FakeChatClient : IChatClient
     public const string NoNetwork = "[no-network]";
     public const string Slow = "[slow]";
     public const string CrashMidway = "[crash-midway]";
+    public const string SlowTool = "[slow-tool]";
 
     public IReadOnlyList<ChatMessage> LastMessages { get; private set; } = [];
 
@@ -109,7 +110,14 @@ public sealed class FakeChatClient : IChatClient
 
         var toolResult = LastMessages.SelectMany(m => m.Contents).OfType<FunctionResultContent>().FirstOrDefault();
         var tool = options?.Tools?.OfType<AIFunction>().FirstOrDefault();
-        if (toolResult is null && tool is not null && userText.StartsWith(AskTool))
+
+        // Each round takes 0.7 s: under a 1 s deadline per round, over a 1 s deadline for the whole call.
+        if (userText.StartsWith(SlowTool))
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(700), cancellationToken);
+        }
+
+        if (toolResult is null && tool is not null && (userText.StartsWith(AskTool) || userText.StartsWith(SlowTool)))
         {
             yield return new ChatResponseUpdate
             {

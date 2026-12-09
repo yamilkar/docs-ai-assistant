@@ -41,11 +41,12 @@ public static class AiServiceCollectionExtensions
 
         services.AddChatClient(sp => sp.GetRequiredKeyedService<IChatClient>(BedrockClientKey))
             .ConfigureOptions(options => options.MaxOutputTokens ??= bedrock.MaxOutputTokens)
+            // One deadline for the whole call, tool rounds included, so a slow or throttled model
+            // can't hold the patient for minutes. It sits outside function invocation for that reason.
+            .Use(inner => new DeadlineChatClient(inner, TimeSpan.FromSeconds(bedrock.RequestTimeoutSeconds)))
             // When the model asks for a tool, run the C# function and send the result back to the model,
             // in a loop, until it answers with text. Capped so a confused model can't loop forever.
-            .UseFunctionInvocation(configure: invoker => invoker.MaximumIterationsPerRequest = 3)
-            // Innermost: one deadline per Bedrock call, so a slow or throttled model can't hold the patient for minutes.
-            .Use(inner => new DeadlineChatClient(inner, TimeSpan.FromSeconds(bedrock.RequestTimeoutSeconds)));
+            .UseFunctionInvocation(configure: invoker => invoker.MaximumIterationsPerRequest = 3);
 
         services.AddExceptionHandler<AiExceptionHandler>();
 
